@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HOC Cafe Menu</title>
+<style>
+  :root {
+    --brand: #002366;
+    --accent: #1e4fa8;
+    --paper: #ffffff;
+    --ink: #0b1d45;
+    --muted: #5a6b8c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: linear-gradient(160deg, #0a2463, #002366 60%, #001a4d);
+    background-color: #002366;
+    color: var(--ink);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Floating decorative coffee images with white border */
+  .float-img {
+    position: fixed;
+    width: 90px;
+    height: 90px;
+    border-radius: 0;
+    border: 5px solid #fff;
+    box-shadow: 0 10px 25px rgba(0,0,0,.35);
+    object-fit: cover;
+    background: #fff;
+    z-index: 1;
+    animation: float 6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .float-img.fallback {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent); font-size: 40px;
+  }
+  .fi-1 { top: 8%;  left: 6%;  animation-delay: 0s; }
+  .fi-2 { top: 70%; left: 4%;  animation-delay: 1.5s; width: 70px; height: 70px; }
+  .fi-3 { top: 12%; right: 7%; animation-delay: 3s; width: 110px; height: 110px; }
+  .fi-4 { bottom: 8%; right: 10%; animation-delay: 4.5s; width: 75px; height: 75px; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-18px) rotate(6deg); }
+  }
+
+  header {
+    position: relative; z-index: 5;
+    text-align: center;
+    color: #fff;
+    padding: 22px 16px 8px;
+  }
+  header h1 {
+    font-size: 40px; letter-spacing: 3px; text-transform: uppercase;
+    color: #ffd23f;
+    text-shadow: 0 3px 0 #b8860b, 0 6px 14px rgba(0,0,0,.45);
+    animation: pop 2.4s ease-in-out infinite;
+  }
+  @keyframes pop {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.06); }
+  }
+  header p { font-size: 14px; opacity: .8; margin-top: 4px; }
+
+  /* Category tabs */
+  nav.tabs.topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: #001a4d; margin: 0; padding: 10px 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.3);
+  }
+  nav.tabs {
+    position: relative; z-index: 5;
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+  nav.tabs button {
+    border: 1px solid rgba(255,255,255,.4);
+    background: transparent; color: #fff;
+    padding: 7px 14px; border-radius: 20px;
+    font-family: inherit; font-size: 14px; cursor: pointer;
+  }
+  nav.tabs button.active { background: #ffffff; border-color: #ffffff; color: #002366; font-weight: bold; }
+
+  /* Flip book */
+  .book {
+    position: relative; z-index: 3;
+    width: min(92vw, 420px);
+    height: min(74vh, 680px);
+    margin: 8px auto 0;
+    perspective: 1800px;
+  }
+  .page {
+    position: absolute; inset: 0;
+    background: var(--paper);
+    border-radius: 6px 14px 14px 6px;
+    box-shadow: 0 14px 30px rgba(0,0,0,.4);
+    transform-origin: left center;
+    transition: transform .8s cubic-bezier(.6,.05,.3,1), z-index 0s .4s;
+    backface-visibility: hidden;
+    padding: 14px 16px 12px;
+    overflow-y: auto;
+    display: flex; flex-direction: column;
+  }
+  .page.flipped { transform: rotateY(-180deg); }
+  .page h2 {
+    font-size: 20px; color: var(--brand);
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 4px; margin-bottom: 6px;
+  }
+  .item {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 5px 0; border-bottom: 1px dashed #c9d4ea;
+  }
+  .item .name { font-weight: bold; color: var(--ink); font-size: 14px; }
+  .item .desc { font-size: 11px; line-height: 1.25; color: var(--muted); margin-top: 2px; }
+  .item .price { color: var(--brand); font-weight: bold; white-space: nowrap; }
+  .page .hint { margin-top: auto; font-size: 12px; color: var(--muted); text-align: center; padding-top: 10px; }
+
+  /* Flip controls */
+  .controls {
+    position: relative; z-index: 5;
+    display: flex; justify-content: center; align-items: center; gap: 18px;
+    margin-top: 14px;
+  }
+  .controls button {
+    width: 46px; height: 46px; border-radius: 50%;
+    border: none; background: #fff; color: var(--brand);
+    font-size: 20px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,.3);
+  }
+  .controls button:disabled { opacity: .35; cursor: default; }
+  .controls span { color: #fff; font-size: 14px; min-width: 60px; text-align: center; }
+
+  /* Social and link buttons */
+  .links {
+    position: relative; z-index: 5;
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    padding: 18px 14px 20px;
+  }
+  .links a {
+    text-decoration: none; color: #fff;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.35);
+    padding: 9px 16px; border-radius: 22px;
+    font-family: inherit; font-size: 14px;
+  }
+  .links a.ig { background: linear-gradient(45deg,#f09433,#dc2743,#bc1888); border-color: transparent; }
+  .links a.wa { background: #25d366; border-color: transparent; color: #fff; }
+
+</style>
+</head>
+<body>
+
+<!-- Replace these with your own coffee photos (e.g. coffee1.jpg). Fallback shows an icon if missing. -->
+<div id="floats"></div>
+
+<nav class="tabs topbar" id="tabs"></nav>
+<header>
+  <h1>HOC Cafe</h1>
+  <p>Pizza, pasta &amp; more</p>
+</header>
+
+
+<div class="book" id="book"></div>
+
+<div class="controls">
+  <button id="prev" aria-label="Previous page">‹</button>
+  <span id="pageLabel"></span>
+  <button id="next" aria-label="Next page">›</button>
+</div>
+
+<div class="links">
+  <a class="ig" href="https://www.instagram.com/hoc_cafe_official" target="_blank" rel="noopener">Instagram</a>
+  <a class="wa" href="https://wa.me/910000000000" target="_blank" rel="noopener">Order on WhatsApp</a>
+  <a href="https://maps.google.com/?q=HOC+Cafe+Kalyan" target="_blank" rel="noopener">Find us</a>
+</div>
+
+<script>
+  // Edit your menu here. Prices are shown as 8oz / 12oz / 16oz where the menu lists sizes.
+  const categories = [
+    { name: "Pizza", items: [
+      { name: "Margherita", desc: "Classic mozzarella, rich pizza sauce & herbs", price: "Classic ₹149 / Multigrain ₹329" },
+      { name: "Cheese 'N Corn Carnival", desc: "Pizza with a perfectly crisp base loaded with corn & cheese", price: "Classic ₹169 / Multigrain ₹349" },
+      { name: "Paneer Pizza", desc: "Choose flavour: Makhani, Peri-Peri, Tandoori, Peppy Paneer. Fresh paneer, mozzarella & signature sauce", price: "Classic ₹289 / Multigrain ₹469" },
+      { name: "Farmhouse Pizza", desc: "Loaded with farm-fresh vegetables", price: "Classic ₹349 / Multigrain ₹529" },
+      { name: "HOC Vegenzza ★ Best Seller", desc: "Our signature pizza loaded with exotic veggies & paneer", price: "Classic ₹399 / Multigrain ₹579" },
+      { name: "Classic Chicken", desc: "A juicy chicken, rich sauce, and a cheesy finish", price: "Classic ₹199 / Multigrain ₹379" },
+      { name: "Chicken Pizza", desc: "Choose flavour: Makhani, Peri-Peri, Tikka, Mexican. Fresh paneer, mozzarella & signature sauce", price: "Classic ₹299 / Multigrain ₹479" },
+      { name: "Chicken On Fire ★ Best Seller", desc: "Loaded with spicy chicken and fiery flavours", price: "Classic ₹379 / Multigrain ₹559" },
+      { name: "HOC Dominator", desc: "Packed with juicy chicken and bold flavours", price: "Classic ₹449 / Multigrain ₹629" }
+    ]},
+    { name: "Burgers", items: [
+      { name: "Aloo Tikki", desc: "Crispy aloo tikki with fresh veggies & sauce", price: "₹99" },
+      { name: "Fresh Veggies", desc: "Fresh veggies, lettuce & creamy sauce", price: "₹119" },
+      { name: "Veg Makhani", desc: "Crispy veg patty with rich makhani sauce", price: "₹139" },
+      { name: "Veg Mexican", desc: "Crispy veg patty with spicy Mexican flavours", price: "₹149" },
+      { name: "Veg Supreme ★ Best Seller", desc: "Crispy veg patty with fresh veggies and a trio of rich sauces", price: "₹159" },
+      { name: "Maharaja", desc: "Double veg patties with signature sauce", price: "₹209" },
+      { name: "Classic Chicken", desc: "Juicy chicken patty with fresh veggies & sauce", price: "₹109" },
+      { name: "Italian Chicken ★ Best Seller", desc: "Juicy chicken with Italian herbs & cheese", price: "₹149" },
+      { name: "Chicken Zinger", desc: "Crispy chicken fillet with fresh veggies & sauce", price: "₹179" },
+      { name: "Spicy Mexican ★ Best Seller", desc: "Crispy chicken with spicy Mexican sauce & veggies", price: "₹199" },
+      { name: "Smoky Treat", desc: "Grilled chicken breast with smoky BBQ & fries", price: "₹249" },
+      { name: "Smash Burger ★ Chef's Special", desc: "Smashed chicken patty with signature sauce & fries", price: "₹299" },
+      { name: "Add-on: Extra Cheese", desc: "Add to any burger", price: "₹30" },
+      { name: "Add-on: Any Sauce", desc: "Add to any burger", price: "₹30" }
+    ]},
+    { name: "Maggi", items: [
+      { name: "Classic Maggi", desc: "Instant masala maggi with onion and capsicum", price: "₹99" },
+      { name: "Masala Maggi", desc: "A classic favourite with a masala twist", price: "₹129" },
+      { name: "Cheese Maggi ★ Best Seller", desc: "Creamy, cheesy noodles with rich flavours", price: "₹149" }
+    ]},
+    { name: "Garlic Bread", items: [
+      { name: "Garlic Heritage", desc: "Garlic bread topped with garlic butter & mixed herbs", price: "₹99" },
+      { name: "Cheese-Kissed Garlic", desc: "Cheesy garlic bread, baked to golden perfection", price: "₹129" },
+      { name: "Exotic Veg Garlic", desc: "Loaded with exotic veggies & aromatic herbs", price: "₹159" },
+      { name: "Paneer Tikka Garlic ★ Best Seller", desc: "Smoky paneer tikka on buttery garlic bread", price: "₹199" },
+      { name: "Classic Chicken Garlic", desc: "Juicy chicken on buttery garlic bread", price: "₹189" },
+      { name: "Chicken Garlic", desc: "Tender chicken & signature flavours on garlic bread. Choose: Tikka, BBQ, Peri-Peri", price: "₹199" }
+    ]},
+    { name: "Cold Drinks", items: [
+      { name: "Drink name", desc: "Placeholder description", price: "₹0" },
+      { name: "Drink name", desc: "Placeholder description", price: "₹0" }
+    ]}
+  ];
+
+  // Floating images per category: [photo file, fallback emoji]. Replace the file names with your photos.
+  const coffeeSet = [["coffee1.jpg","☕"],["coffee2.jpg","🥐"],["coffee3.jpg","🧋"],["coffee4.jpg","☕"]];
+  const floatSets = {
+    "Pizza": [["pizza1.jpg","🍕"]],
+    "Burgers": [["burger1.jpg","🍔"],["burger2.jpg","🍔"]],
+    "Maggi": [["maggi1.jpg","🍜"]],
+    "Garlic Bread": [["garlic1.jpg","🥖"]],
+    "Cold Drinks": [["drink1.jpg","🥤"]]
+  };
+
+  const floats = document.getElementById("floats");
+  function renderFloats(name) {
+    const set = floatSets[name] || coffeeSet;
+    floats.innerHTML = "";
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      const [src, emoji] = set[i % set.length];
+      const size = 60 + Math.random() * 60;           // random size, 60 to 120 px
+      const sideLeft = Math.random() < 0.5;
+      const pos = sideLeft
+        ? { left: 2 + Math.random() * 12 + "%" }       // left edge
+        : { right: 2 + Math.random() * 12 + "%" };     // right edge
+      const top = 4 + Math.random() * 85 + "%";
+      const delay = (Math.random() * 4).toFixed(2) + "s";
+      const rot = Math.round(Math.random() * 30 - 15);
+      const style = `width:${size}px;height:${size}px;top:${top};${pos.left ? "left:" + pos.left : "right:" + pos.right};animation-delay:${delay};transform:rotate(${rot}deg);`;
+      const img = document.createElement("img");
+      img.className = "float-img";
+      img.alt = "";
+      img.src = src;
+      img.setAttribute("style", style);
+      img.onerror = () => {
+        const d = document.createElement("div");
+        d.className = "float-img fallback";
+        d.setAttribute("style", style);
+        d.textContent = emoji;
+        img.replaceWith(d);
+      };
+      floats.appendChild(img);
+    }
+  }
+
+  const book = document.getElementById("book");
+  const tabs = document.getElementById("tabs");
+  const label = document.getElementById("pageLabel");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  let current = 0;
+
+  // Build pages: the top page of the stack is the one shown; flipped pages sit on the left.
+  categories.forEach((cat, i) => {
+    const page = document.createElement("div");
+    page.className = "page";
+    page.style.zIndex = categories.length - i;
+    page.innerHTML = `
+      <h2>${cat.name}</h2>
+      ${cat.items.map(it => `
+        <div class="item">
+          <div><div class="name">${it.name}</div><div class="desc">${it.desc}</div></div>
+          <div class="price">${it.price}</div>
+        </div>`).join("")}
+      <div class="hint">Tap › to turn the page</div>`;
+    book.appendChild(page);
+
+    const tab = document.createElement("button");
+    tab.textContent = cat.name;
+    tab.onclick = () => goTo(i);
+    tabs.appendChild(tab);
+  });
+
+  const pages = [...book.querySelectorAll(".page")];
+  const tabBtns = [...tabs.querySelectorAll("button")];
+
+  function render() {
+    pages.forEach((p, i) => {
+      const flipped = i < current;
+      p.classList.toggle("flipped", flipped);
+      p.style.zIndex = flipped ? i + 1 : categories.length - i;
+    });
+    tabBtns.forEach((b, i) => b.classList.toggle("active", i === current));
+    label.textContent = `${current + 1} / ${categories.length}`;
+    renderFloats(categories[current].name);
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === categories.length - 1;
+  }
+
+  function goTo(i) {
+    current = Math.max(0, Math.min(categories.length - 1, i));
+    render();
+  }
+
+  prevBtn.onclick = () => goTo(current - 1);
+  nextBtn.onclick = () => goTo(current + 1);
+
+  // Swipe support for phones
+  let startX = null;
+  book.addEventListener("touchstart", e => startX = e.touches[0].clientX, { passive: true });
+  book.addEventListener("touchend", e => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (dx < -40) goTo(current + 1);
+    if (dx > 40) goTo(current - 1);
+    startX = null;
+  });
+
+  render();
+</script>
+</body>
+</html>
